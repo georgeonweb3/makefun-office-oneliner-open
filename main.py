@@ -28,6 +28,10 @@ Failing any gate exits nonzero and writes nothing:
 * no zero-width or format characters (U+200B, U+200C, U+200D,
   U+FEFF): invisible characters spend the 280-character budget
   without being seen and can split or conceal text
+* no bidirectional control characters (U+202A to U+202E and U+2066
+  to U+2069): they reorder how text renders without changing the
+  bytes, so a judge could read a different line than the one that
+  was checked
 * encodable as UTF-8
 
 The program is deterministic: no network access, no randomness, no
@@ -46,6 +50,7 @@ MAX_LENGTH = 280
 
 LINE_SEPARATORS = {0x2028, 0x2029}
 ZERO_WIDTH = {0x200B, 0x200C, 0x200D, 0xFEFF}
+BIDI_CONTROLS = set(range(0x202A, 0x202F)) | set(range(0x2066, 0x206A))
 
 
 def check_line(line):
@@ -73,6 +78,8 @@ def check_line(line):
             return "unicode line separator U+%04X is not allowed" % code
         if code in ZERO_WIDTH:
             return "zero-width character U+%04X is not allowed" % code
+        if code in BIDI_CONTROLS:
+            return "bidirectional control U+%04X is not allowed" % code
     try:
         line.encode("utf-8")
     except UnicodeEncodeError as err:
