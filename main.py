@@ -17,9 +17,15 @@ Gates (entry rejected, exit 1, if any fails):
   - single line (no newline or carriage return)
   - at most 280 characters
   - UTF-8 encodable
-  - no control characters (C0 controls or DEL) — a one-liner must render
-    identically in every judge view, and control bytes can hide text or
-    break line-based parsers downstream
+  - no control characters (C0 controls, DEL, or C1 controls U+0080-U+009F)
+    — a one-liner must render identically in every judge view, and control
+    bytes can hide text or break line-based parsers downstream
+  - no Unicode line/paragraph separators (U+2028, U+2029) — some parsers
+    and renderers treat them as line breaks, so the entry would not be a
+    single line everywhere it is judged
+  - no zero-width or format characters (U+200B, U+200C, U+200D, U+FEFF)
+    — invisible characters spend the 280-char budget without being seen
+    and can hide or split text in ways the judge cannot detect
   - strict whitespace: no leading/trailing whitespace and no tabs, so the
     character count the judge sees is the count that was gated (padding
     would silently spend the 280-char budget on invisible characters)
@@ -50,8 +56,12 @@ def validate(line: str) -> str | None:
         return "line contains a tab character"
     for ch in line:
         code = ord(ch)
-        if code < 32 or code == 127:
+        if code < 32 or 127 <= code <= 159:
             return f"line contains control character U+{code:04X}"
+        if code in (0x2028, 0x2029):
+            return f"line contains unicode line separator U+{code:04X}"
+        if code in (0x200B, 0x200C, 0x200D, 0xFEFF):
+            return f"line contains zero-width character U+{code:04X}"
     if len(line) > MAX_CHARS:
         return f"line is {len(line)} chars, over the {MAX_CHARS}-char gate"
     try:
