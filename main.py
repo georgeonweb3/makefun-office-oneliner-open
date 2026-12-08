@@ -17,8 +17,16 @@ Gates (entry rejected, exit 1, if any fails):
   - single line (no newline or carriage return)
   - at most 280 characters
   - UTF-8 encodable
+  - no control characters (C0 controls or DEL) — a one-liner must render
+    identically in every judge view, and control bytes can hide text or
+    break line-based parsers downstream
+  - strict whitespace: no leading/trailing whitespace and no tabs, so the
+    character count the judge sees is the count that was gated (padding
+    would silently spend the 280-char budget on invisible characters)
 
-Deterministic: no network, no randomness, no clock dependence.
+Deterministic: no network, no randomness, no clock dependence. The same
+input line always produces byte-identical entry.txt (verified by running
+twice into separate output dirs and diffing).
 """
 
 import os
@@ -36,6 +44,14 @@ def validate(line: str) -> str | None:
         return "line is only whitespace"
     if "\n" in line or "\r" in line:
         return "line is not a single line"
+    if line != line.strip():
+        return "line has leading or trailing whitespace"
+    if "\t" in line:
+        return "line contains a tab character"
+    for ch in line:
+        code = ord(ch)
+        if code < 32 or code == 127:
+            return f"line contains control character U+{code:04X}"
     if len(line) > MAX_CHARS:
         return f"line is {len(line)} chars, over the {MAX_CHARS}-char gate"
     try:
